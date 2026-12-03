@@ -52,19 +52,26 @@ O que conferir:
 
 ## Empresas fora do Simples
 
-**Ainda não funciona.** Vale para Lucro Presumido, Lucro Real e qualquer empresa não optante.
+**Funciona neste fork** (no projeto original, ainda não). Vale para Lucro Presumido, Lucro Real e qualquer
+empresa não optante — inclusive cooperativas, que a LC 123/2006 impede de entrar no Simples.
 
-1. **A nota seria recusada.** Para o não optante, o grupo `totTrib` precisa trazer os tributos aproximados em valor
-   (`vTotTrib`) ou em percentual (`pTotTrib`). O emissor envia `indTotTrib`, que a regra E0713 proíbe nesse regime.
-2. **Falta o IBS e a CBS.** O
-   [Ato Conjunto RFB/CGIBS nº 4/2026](https://www.cgibs.gov.br/upload/arquivos/202607/31091735-20260730-16h30-ato-conjunto-rfb-cgibs-na-c2-ba-4-260731-090909.pdf)
-   tornou o destaque obrigatório na NFS-e a partir de 1º/10/2026, para a maioria dos serviços, e de 1º/12/2026, para os
-   demais. Até 31/12/2026, a falta do grupo não recusa a nota, mas deixa o emitente em desconformidade. O emissor não
-   monta o grupo `IBSCBS`.
-3. **Depende do município.** Fora do Simples, a empresa só emite pelo Emissor Nacional onde a prefeitura usa os
-   emissores nacionais e já liberou o contribuinte. Nos outros municípios, ela emite no sistema da prefeitura.
+A DPS desse regime carrega o que a do Simples não carrega, e cada valor é definido pelo contador da
+empresa nas `vars` do `wrangler.jsonc`. Sem qualquer um deles, o emissor nem sobe: a nota seria
+recusada ou ficaria em desconformidade.
 
-A configuração aceita `ISSUER_SIMPLES_OPTION` igual a `1`, mas, pelos motivos acima, as notas seriam recusadas.
+| Var | O que é |
+|---|---|
+| `ISSUER_ISS_RATE_PERCENT` | Alíquota de ISS do serviço no município (`pAliq`), por exemplo `"5.00"`. Sem ela, a regra E0600/E0602 recusa a nota de não optante sem alíquota. |
+| `ISSUER_ISS_RETENTION` | Retenção do ISS (`tpRetISSQN`): `1` não retido, `2` pelo tomador, `3` por intermediário. |
+| `ISSUER_SPECIAL_REGIME` | Regime especial de tributação (`regEspTrib`) do layout; cooperativas têm códigos próprios. |
+| `ISSUER_TOTTRIB_FEDERAL_PERCENT`, `ISSUER_TOTTRIB_STATE_PERCENT`, `ISSUER_TOTTRIB_MUNICIPAL_PERCENT` | Tributos aproximados (Lei 12.741/2012) em percentual, por esfera (`pTotTrib`). O indicador `indTotTrib` é proibido nesse regime (regra E0713) e não é enviado. |
+| `ISSUER_IBSCBS_CST`, `ISSUER_IBSCBS_CLASS_TRIB`, `ISSUER_IBSCBS_OPERATION_CODE` | Classificação IBS/CBS da operação (Reforma Tributária), de destaque obrigatório desde 1º/10/2026 para a maioria dos serviços e 1º/12/2026 para os demais ([Ato Conjunto RFB/CGIBS nº 4/2026](https://www.cgibs.gov.br/upload/arquivos/202607/31091735-20260730-16h30-ato-conjunto-rfb-cgibs-na-c2-ba-4-260731-090909.pdf)). |
+| `ISSUER_IBSCBS_RECIPIENT`, `ISSUER_IBSCBS_FINAL_CONSUMER` | Destinatário (`indDest`) e uso/consumo pessoal (`indFinal`) da operação. |
+
+**Depende do município.** Fora do Simples, a empresa só emite pelo Emissor Nacional onde a prefeitura usa
+os emissores nacionais e já liberou o contribuinte. Nos outros municípios, ela emite no sistema da
+prefeitura. Confira a situação do seu município em [Municípios](municipios.md) e teste primeiro no
+ambiente restrito (`NFSE_ENVIRONMENT` igual a `restricted`), que já roda o layout novo (NT 009).
 
 ## Outros casos
 

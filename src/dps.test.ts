@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { brasiliaDateTime, buildCancellation, buildDps, dpsId, type DpsInput, type Environment, type Issuer, type Taker } from './dps'
+import { brasiliaDateTime, buildCancellation, buildDps, dpsId, type DpsInput, type Environment, type Issuer, type NonSimplesTax, type Taker } from './dps'
 
 const issuer: Issuer = {
   cnpj: '11.222.333/0001-81',
@@ -155,6 +155,68 @@ describe('buildDps', () => {
     const { xml } = buildDps(input({ environment, replaces }))
     expect(schemaErrors(xml, environment, 'DPS_v1.01.xsd')).toBe('')
     expect(xml).toContain(`<cLocEmi>3550308</cLocEmi><subst><chSubstda>${replaces.accessKey}</chSubstda><cMotivo>99</cMotivo><xMotivo>Moeda errada...</xMotivo></subst><prest>`)
+  })
+
+  describe('issuer outside the Simples Nacional (Lucro Presumido)', () => {
+    const nonSimplesTax: NonSimplesTax = {
+      issRatePercent: '5.00',
+      issRetention: '1',
+      specialRegime: '0',
+      totalTaxPercents: { federal: '13.45', state: '0.00', municipal: '5.00' },
+      ibsCbs: { cst: '000', classTrib: '000001', operationCode: '100001', recipient: '0', finalConsumer: '0' },
+    }
+    const presumed: Issuer = { cnpj: '13.374.609/0001-72', cityCode: '1505536', simplesNacionalOption: '1', nonSimplesTax }
+    const presumedInput = (overrides: Partial<DpsInput> = {}): DpsInput =>
+      input({ issuer: presumed, taker: { taxId: '11.444.777/0001-61', name: 'Empresa Cliente' }, serviceCode: '170801', nbsCode: undefined, ...overrides })
+
+    it.each<Environment>(['production', 'restricted'])('passes the official %s schema', (environment) => {
+      expect(schemaErrors(buildDps(presumedInput({ environment })).xml, environment, 'DPS_v1.01.xsd')).toBe('')
+    })
+
+    it('states no Simples apuration and the configured special regime', () => {
+      const { xml } = buildDps(presumedInput())
+      expect(xml).toContain('<regTrib><opSimpNac>1</opSimpNac><regEspTrib>0</regEspTrib></regTrib>')
+      expect(xml).not.toContain('regApTribSN')
+    })
+
+    // Rules E0600/E0713 inverted for this regime: the rate is required and indTotTrib is forbidden.
+    it('states the ISS rate and the approximate taxes in percents', () => {
+      const { xml } = buildDps(presumedInput())
+      expect(xml).toContain('<tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN><pAliq>5.00</pAliq></tribMun>')
+      expect(xml).toContain(
+        '<totTrib><pTotTrib><pTotTribFed>13.45</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>5.00</pTotTribMun></pTotTrib></totTrib>',
+      )
+      expect(xml).not.toContain('indTotTrib')
+    })
+
+    it('carries the retention the accountant configured', () => {
+      const { xml } = buildDps(presumedInput({ issuer: { ...presumed, nonSimplesTax: { ...nonSimplesTax, issRetention: '2' } } }))
+      expect(xml).toContain('<tpRetISSQN>2</tpRetISSQN>')
+    })
+
+    it('highlights IBS/CBS after the values, in the shape of each layout', () => {
+      // Layout 1.01 (production): finNFSe inside the group, classification inside gIBSCBS.
+      const production = buildDps(presumedInput()).xml
+      expect(production).toContain(
+        '</valores><IBSCBS><finNFSe>0</finNFSe><indFinal>0</indFinal><cIndOp>100001</cIndOp><indDest>0</indDest>' +
+          '<valores><trib><gIBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib></gIBSCBS></trib></valores></IBSCBS></infDPS>',
+      )
+      // NT 009 (restricted): finNFSe only at the root, classification directly under trib.
+      const restricted = buildDps(presumedInput({ environment: 'restricted' })).xml
+      expect(restricted).toContain(
+        '</valores><IBSCBS><indFinal>0</indFinal><cIndOp>100001</cIndOp><indDest>0</indDest>' +
+          '<valores><trib><CST>000</CST><cClassTrib>000001</cClassTrib></trib></valores></IBSCBS></infDPS>',
+      )
+      expect(restricted.match(/<finNFSe>/g)).toHaveLength(1)
+    })
+
+    it('keeps the legacy shape when the fiscal parameters were not given', () => {
+      const bare: Issuer = { cnpj: presumed.cnpj, cityCode: presumed.cityCode, simplesNacionalOption: '1' }
+      const { xml } = buildDps(presumedInput({ issuer: bare }))
+      expect(xml).toContain('<totTrib><indTotTrib>0</indTotTrib></totTrib>')
+      expect(xml).not.toContain('IBSCBS')
+      expect(xml).not.toContain('pAliq')
+    })
   })
 
   it('formats money and Brasília time', () => {

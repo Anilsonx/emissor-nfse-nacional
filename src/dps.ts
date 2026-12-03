@@ -17,6 +17,39 @@ export interface Issuer {
   simplesNacionalApuration?: '1' | '2' | '3'
   /** ME/EPP only: approximate Simples Nacional rate shown on the nota (Lei 12.741), e.g. "6.00". */
   simplesNacionalTotalTaxPercent?: string
+  /** Issuers outside the Simples Nacional (option "1", e.g. Lucro Presumido) only: their fiscal parameters. */
+  nonSimplesTax?: NonSimplesTax
+}
+
+/**
+ * Fiscal parameters of an issuer that is NOT in the Simples Nacional (Lucro Presumido, Lucro Real, a
+ * cooperative). The DPS of this regime carries what the Simples one cannot: the ISS rate of the service,
+ * the approximate taxes in percents (Lei 12.741) and, since the Reforma Tributária, the IBS/CBS
+ * classification. Every value is set by the issuer's accountant; the config layer refuses to run without
+ * them, because the government rejects the DPS otherwise (rules E0600, E0713 and the IBSCBS highlight).
+ */
+export interface NonSimplesTax {
+  /** ISS rate of the service in the issuer's city (pAliq), e.g. "5.00". */
+  issRatePercent: string
+  /** ISS retention (tpRetISSQN): 1 = not retained (default), 2 = retained by the taker, 3 = by an intermediary. */
+  issRetention?: '1' | '2' | '3'
+  /** Special tax regime (regEspTrib), "0" = none (default); cooperatives have their own codes in the layout. */
+  specialRegime?: string
+  /** Approximate total taxes in percents (pTotTrib), one per level of government (Lei 12.741/2012). */
+  totalTaxPercents: { federal: string; state: string; municipal: string }
+  /** IBS/CBS classification of the operation; without it the nota is out of conformity since 1 Dec 2026. */
+  ibsCbs: {
+    /** Situation code of IBS/CBS (CST), 3 digits. */
+    cst: string
+    /** Tax classification code (cClassTrib), 6 digits. */
+    classTrib: string
+    /** Operation indicator code (cIndOp), 6 digits. */
+    operationCode: string
+    /** Recipient of the service (indDest): 0 = the taker itself (default), 1 = a third party. */
+    recipient?: '0' | '1'
+    /** Personal use or consumption (indFinal): 0 = no (default), 1 = yes. */
+    finalConsumer?: '0' | '1'
+  }
 }
 
 /** Address of a taker abroad (endExt). */
@@ -184,18 +217,43 @@ const foreignTradeXml = (exp: ServiceExport): string =>
   ])
 
 // An export has no ISSQN: no retention (E0580), no rate (E0602); the result country is required (E0590).
-const municipalTaxXml = (exp: ServiceExport | undefined): string =>
-  el(
-    'tribMun',
-    exp
-      ? [el('tribISSQN', '3'), el('cPaisResult', exp.resultCountry.toUpperCase()), el('tpRetISSQN', '1')]
-      : [el('tribISSQN', '1'), el('tpRetISSQN', '1')],
-  )
+// A non-opted-in issuer states the ISS rate of the service (pAliq); a Simples issuer states none (E0600).
+const municipalTaxXml = (exp: ServiceExport | undefined, issuer: Issuer): string => {
+  if (exp) return el('tribMun', [el('tribISSQN', '3'), el('cPaisResult', exp.resultCountry.toUpperCase()), el('tpRetISSQN', '1')])
+  const tax = issuer.simplesNacionalOption === '1' ? issuer.nonSimplesTax : undefined
+  return el('tribMun', [el('tribISSQN', '1'), el('tpRetISSQN', tax?.issRetention ?? '1'), ...(tax ? [el('pAliq', tax.issRatePercent)] : [])])
+}
 
 const totalTaxXml = (issuer: Issuer): string => {
-  // ME/EPP must state the approximate Simples rate; MEI and non-opted-in cannot (rules E0710–E0713).
+  // ME/EPP must state the approximate Simples rate; MEI states the plain indicator (rules E0710–E0712).
   if (issuer.simplesNacionalOption === '3') return el('totTrib', [el('pTotTribSN', issuer.simplesNacionalTotalTaxPercent ?? '0')])
+  // A non-opted-in issuer states the approximate taxes in percents: indTotTrib is forbidden here (E0713).
+  const tax = issuer.simplesNacionalOption === '1' ? issuer.nonSimplesTax : undefined
+  if (tax) {
+    return el('totTrib', [
+      el('pTotTrib', [el('pTotTribFed', tax.totalTaxPercents.federal), el('pTotTribEst', tax.totalTaxPercents.state), el('pTotTribMun', tax.totalTaxPercents.municipal)]),
+    ])
+  }
   return el('totTrib', [el('indTotTrib', '0')])
+}
+
+/**
+ * The IBS/CBS group of a non-opted-in issuer (Reforma Tributária): the classification the accountant
+ * chose for the operation. The two layouts differ: 1.01 (production) carries finNFSe inside the group and
+ * the classification inside `gIBSCBS`; NT 009 (produção restrita) moved finNFSe to the infDPS root, where
+ * buildDps already writes it, and the classification directly under `trib`.
+ */
+const ibsCbsXml = (input: DpsInput, issuer: Issuer): string => {
+  const ibs = issuer.simplesNacionalOption === '1' ? issuer.nonSimplesTax?.ibsCbs : undefined
+  if (!ibs) return ''
+  const classification = [el('CST', ibs.cst), el('cClassTrib', ibs.classTrib)]
+  return el('IBSCBS', [
+    input.environment === 'production' ? el('finNFSe', '0') : '',
+    el('indFinal', ibs.finalConsumer ?? '0'),
+    el('cIndOp', ibs.operationCode),
+    el('indDest', ibs.recipient ?? '0'),
+    el('valores', [el('trib', input.environment === 'production' ? [el('gIBSCBS', classification)] : classification)]),
+  ])
 }
 
 export const buildDps = (input: DpsInput): { id: string; xml: string } => {
@@ -227,7 +285,7 @@ export const buildDps = (input: DpsInput): { id: string; xml: string } => {
       el('regTrib', [
         el('opSimpNac', issuer.simplesNacionalOption),
         isMeEpp ? el('regApTribSN', issuer.simplesNacionalApuration ?? '1') : '',
-        el('regEspTrib', '0'),
+        el('regEspTrib', (issuer.simplesNacionalOption === '1' ? issuer.nonSimplesTax?.specialRegime : undefined) ?? '0'),
       ]),
     ]),
     input.taker ? takerXml(input.taker) : '',
@@ -244,8 +302,9 @@ export const buildDps = (input: DpsInput): { id: string; xml: string } => {
     ]),
     el('valores', [
       el('vServPrest', [el('vServ', centsToDecimal(input.valueCents))]),
-      el('trib', [municipalTaxXml(input.export), totalTaxXml(issuer)]),
+      el('trib', [municipalTaxXml(input.export, issuer), totalTaxXml(issuer)]),
     ]),
+    ibsCbsXml(input, issuer),
   ].join('')
   return {
     id,

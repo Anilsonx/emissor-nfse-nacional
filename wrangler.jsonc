@@ -36,6 +36,27 @@
     // aproximado dos tributos (Lei 12.741/2012), com ponto e 2 casas decimais, por exemplo "6.00". Peça ao seu
     // contador e atualize quando a empresa mudar de faixa.
     "ISSUER_SIMPLES_TOTAL_TAX_PERCENT": "",
+    // Só para quem NÃO é do Simples (ISSUER_SIMPLES_OPTION igual a "1": Lucro Presumido, Lucro Real,
+    // cooperativas). Todos os valores abaixo são definidos pelo contador; sem eles o emissor não sobe,
+    // porque a nota seria recusada ou ficaria em desconformidade.
+    // Alíquota de ISS do serviço no município, com ponto e 2 casas decimais, por exemplo "5.00".
+    "ISSUER_ISS_RATE_PERCENT": "",
+    // Retenção do ISS: "1" = não retido; "2" = retido pelo tomador; "3" = retido por intermediário.
+    "ISSUER_ISS_RETENTION": "1",
+    // Regime especial de tributação do layout, por exemplo "0" = nenhum. Cooperativas têm códigos próprios.
+    "ISSUER_SPECIAL_REGIME": "0",
+    // Tributos aproximados (Lei 12.741/2012) em percentual, por esfera: federal, estadual e municipal.
+    "ISSUER_TOTTRIB_FEDERAL_PERCENT": "",
+    "ISSUER_TOTTRIB_STATE_PERCENT": "",
+    "ISSUER_TOTTRIB_MUNICIPAL_PERCENT": "",
+    // Classificação IBS/CBS da operação (Reforma Tributária): CST de 3 dígitos, classificação tributária
+    // de 6 dígitos e código indicador da operação de 6 dígitos, conforme a tabela oficial.
+    "ISSUER_IBSCBS_CST": "",
+    "ISSUER_IBSCBS_CLASS_TRIB": "",
+    "ISSUER_IBSCBS_OPERATION_CODE": "",
+    // Destinatário do serviço: "0" = o próprio tomador; "1" = terceiro. Uso ou consumo pessoal: "0" = não; "1" = sim.
+    "ISSUER_IBSCBS_RECIPIENT": "0",
+    "ISSUER_IBSCBS_FINAL_CONSUMER": "0",
     // Série das DPS, de 1 a 49999: é a faixa que o governo reserva à API.
     "DPS_SERIES": "1"
   },
