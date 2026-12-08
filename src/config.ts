@@ -12,6 +12,7 @@ export type IssuerVars = Pick<
   | 'ISSUER_SIMPLES_APURATION'
   | 'ISSUER_SIMPLES_TOTAL_TAX_PERCENT'
   | 'ISSUER_ISS_RATE_PERCENT'
+  | 'ISSUER_ISS_DECLARE_RATE'
   | 'ISSUER_ISS_RETENTION'
   | 'ISSUER_SPECIAL_REGIME'
   | 'ISSUER_TOTTRIB_FEDERAL_PERCENT'
@@ -47,7 +48,10 @@ export const configProblems = (vars: IssuerVars): string[] => {
     [!isMeEpp || SIMPLES_RATE.test(vars.ISSUER_SIMPLES_TOTAL_TAX_PERCENT ?? ''), 'ISSUER_SIMPLES_TOTAL_TAX_PERCENT: the approximate Simples rate, e.g. "6.00"'],
     // Not opted in (Lucro Presumido/Real, cooperatives): the fiscal parameters the Simples DPS does not
     // carry. Without them the government rejects the nota (E0713) or leaves it out of conformity (IBSCBS).
-    [!isNotOptedIn || ISS_RATE.test(vars.ISSUER_ISS_RATE_PERCENT ?? ''), 'ISSUER_ISS_RATE_PERCENT: the ISS rate of the service, e.g. "5.00"'],
+    // The ISS rate is only DECLARED (pAliq) when the municipality of incidence is not "ATIVO" in the
+    // National System (ISSUER_ISS_DECLARE_RATE = "1"); with an active municipality the government
+    // forbids pAliq for a non-opted-in issuer, so the rate is only required in that case.
+    [!isNotOptedIn || vars.ISSUER_ISS_DECLARE_RATE !== '1' || ISS_RATE.test(vars.ISSUER_ISS_RATE_PERCENT ?? ''), 'ISSUER_ISS_RATE_PERCENT: the ISS rate of the service, e.g. "5.00" (required when ISSUER_ISS_DECLARE_RATE is "1")'],
     [!isNotOptedIn || !vars.ISSUER_ISS_RETENTION || ['1', '2', '3'].includes(vars.ISSUER_ISS_RETENTION), 'ISSUER_ISS_RETENTION: 1 (not retained), 2 (by the taker) or 3 (by an intermediary)'],
     [
       !isNotOptedIn || !vars.ISSUER_SPECIAL_REGIME || ['0', '1', '2', '3', '4', '5', '6', '9'].includes(vars.ISSUER_SPECIAL_REGIME),
@@ -80,6 +84,7 @@ export const configFrom = (vars: IssuerVars): Config => {
       ? {
           nonSimplesTax: {
             issRatePercent: vars.ISSUER_ISS_RATE_PERCENT,
+            declareIssRate: vars.ISSUER_ISS_DECLARE_RATE === '1',
             issRetention: (vars.ISSUER_ISS_RETENTION || undefined) as NonSimplesTax['issRetention'],
             specialRegime: vars.ISSUER_SPECIAL_REGIME || undefined,
             totalTaxPercents: {

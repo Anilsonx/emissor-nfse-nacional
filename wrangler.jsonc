@@ -40,7 +40,12 @@
     // cooperativas). Todos os valores abaixo são definidos pelo contador; sem eles o emissor não sobe,
     // porque a nota seria recusada ou ficaria em desconformidade.
     // Alíquota de ISS do serviço no município, com ponto e 2 casas decimais, por exemplo "5.00".
+    // Ela NÃO é enviada na DPS por padrão: com o município "ATIVO" no Sistema Nacional, o governo
+    // PROÍBE a alíquota para prestador fora do Simples e aplica a tabela municipal sozinho
+    // (recusa de 08/12/2026). Só vira envio com ISSUER_ISS_DECLARE_RATE igual a "1" — caso de
+    // município ainda fora do Sistema Nacional.
     "ISSUER_ISS_RATE_PERCENT": "5.00",
+    "ISSUER_ISS_DECLARE_RATE": "",
     // Retenção do ISS: "1" = não retido; "2" = retido pelo tomador; "3" = retido por intermediário.
     "ISSUER_ISS_RETENTION": "1",
     // Regime especial de tributação do layout, por exemplo "0" = nenhum. Cooperativas têm códigos próprios.

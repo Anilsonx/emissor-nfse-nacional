@@ -61,7 +61,7 @@ recusada ou ficaria em desconformidade.
 
 | Var | O que é |
 |---|---|
-| `ISSUER_ISS_RATE_PERCENT` | Alíquota de ISS do serviço no município (`pAliq`), por exemplo `"5.00"`. Sem ela, a regra E0600/E0602 recusa a nota de não optante sem alíquota. |
+| `ISSUER_ISS_RATE_PERCENT` | Alíquota de ISS do serviço no município, por exemplo `"5.00"`. Ela **não** é enviada na DPS por padrão: com o município de incidência “ATIVO” no Sistema Nacional, o governo **proíbe** o `pAliq` para prestador fora do Simples (recusa constatada em 08/12/2026) e aplica a alíquota da tabela municipal. Só é enviada com `ISSUER_ISS_DECLARE_RATE` igual a `"1"`, caso de município ainda fora do Sistema Nacional — aí sim ela é obrigatória. |
 | `ISSUER_ISS_RETENTION` | Retenção do ISS (`tpRetISSQN`): `1` não retido, `2` pelo tomador, `3` por intermediário. |
 | `ISSUER_SPECIAL_REGIME` | Regime especial de tributação (`regEspTrib`) do layout; cooperativas têm códigos próprios. |
 | `ISSUER_TOTTRIB_FEDERAL_PERCENT`, `ISSUER_TOTTRIB_STATE_PERCENT`, `ISSUER_TOTTRIB_MUNICIPAL_PERCENT` | Tributos aproximados (Lei 12.741/2012) em percentual, por esfera (`pTotTrib`). O indicador `indTotTrib` é proibido nesse regime (regra E0713) e não é enviado. |

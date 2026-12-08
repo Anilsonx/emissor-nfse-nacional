@@ -29,8 +29,15 @@ export interface Issuer {
  * them, because the government rejects the DPS otherwise (rules E0600, E0713 and the IBSCBS highlight).
  */
 export interface NonSimplesTax {
-  /** ISS rate of the service in the issuer's city (pAliq), e.g. "5.00". */
+  /** ISS rate of the service in the issuer's city (pAliq), e.g. "5.00". Only sent when declareIssRate is set. */
   issRatePercent: string
+  /**
+   * Whether the DPS declares the ISS rate (pAliq). The government only accepts pAliq from a
+   * non-opted-in issuer when the municipality of incidence is NOT "ATIVO" in the National NFS-e
+   * System; with an active municipality the rate comes from the municipal table and informing it
+   * is forbidden (rejection of the pedido 123 test, 8 Dec 2026). Default: do not declare.
+   */
+  declareIssRate?: boolean
   /** ISS retention (tpRetISSQN): 1 = not retained (default), 2 = retained by the taker, 3 = by an intermediary. */
   issRetention?: '1' | '2' | '3'
   /** Special tax regime (regEspTrib), "0" = none (default); cooperatives have their own codes in the layout. */
@@ -225,11 +232,13 @@ const foreignTradeXml = (exp: ServiceExport, environment: Environment): string =
   ])
 
 // An export has no ISSQN: no retention (E0580), no rate (E0602); the result country is required (E0590).
-// A non-opted-in issuer states the ISS rate of the service (pAliq); a Simples issuer states none (E0600).
+// A non-opted-in issuer declares the ISS rate (pAliq) only when the municipality of incidence is not
+// "ATIVO" in the National System (declareIssRate); with an active municipality the government forbids
+// pAliq for opSimpNac = 1 and applies the municipal rate itself. A Simples issuer states none (E0600).
 const municipalTaxXml = (exp: ServiceExport | undefined, issuer: Issuer): string => {
   if (exp) return el('tribMun', [el('tribISSQN', '3'), el('cPaisResult', exp.resultCountry.toUpperCase()), el('tpRetISSQN', '1')])
   const tax = issuer.simplesNacionalOption === '1' ? issuer.nonSimplesTax : undefined
-  return el('tribMun', [el('tribISSQN', '1'), el('tpRetISSQN', tax?.issRetention ?? '1'), ...(tax ? [el('pAliq', tax.issRatePercent)] : [])])
+  return el('tribMun', [el('tribISSQN', '1'), el('tpRetISSQN', tax?.issRetention ?? '1'), ...(tax?.declareIssRate ? [el('pAliq', tax.issRatePercent)] : [])])
 }
 
 const totalTaxXml = (issuer: Issuer): string => {

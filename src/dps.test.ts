@@ -190,14 +190,22 @@ describe('buildDps', () => {
       expect(xml).not.toContain('regApTribSN')
     })
 
-    // Rules E0600/E0713 inverted for this regime: the rate is required and indTotTrib is forbidden.
-    it('states the ISS rate and the approximate taxes in percents', () => {
+    // E0713 stands (indTotTrib is forbidden), but pAliq is NOT declared by default: with the
+    // municipality "ATIVO" in the National System, the government forbids the rate for
+    // opSimpNac = 1 and applies the municipal table itself (rejection of 8 Dec 2026).
+    it('states the approximate taxes in percents and no ISS rate', () => {
       const { xml } = buildDps(presumedInput())
-      expect(xml).toContain('<tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN><pAliq>5.00</pAliq></tribMun>')
+      expect(xml).toContain('<tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN></tribMun>')
+      expect(xml).not.toContain('pAliq')
       expect(xml).toContain(
         '<totTrib><pTotTrib><pTotTribFed>13.45</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>5.00</pTotTribMun></pTotTrib></totTrib>',
       )
       expect(xml).not.toContain('indTotTrib')
+    })
+
+    it('declares the ISS rate only when the municipality is outside the National System', () => {
+      const { xml } = buildDps(presumedInput({ issuer: { ...presumed, nonSimplesTax: { ...nonSimplesTax, declareIssRate: true } } }))
+      expect(xml).toContain('<tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN><pAliq>5.00</pAliq></tribMun>')
     })
 
     it('carries the retention the accountant configured', () => {
