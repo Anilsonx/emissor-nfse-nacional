@@ -140,7 +140,14 @@ export interface Replacement {
 }
 
 export const NFSE_NS = 'http://www.sped.fazenda.gov.br/nfse'
-const LAYOUT_VERSION = '1.01'
+
+/**
+ * The layout version each environment validates the `versao` attribute against. Production still
+ * runs 1.01; SEFIN moved produção restrita to the NT 009 v1.02 layout, which rejects
+ * versao="1.01" with E1235 ("The 'versao' attribute is invalid ... TVerNFSe ... Pattern
+ * constraint failed") — confirmed live on 2026-12-08 and reported by ACBr for the same change.
+ */
+const layoutVersion = (environment: Environment): string => (environment === 'restricted' ? '1.02' : '1.01')
 const APP_VERSION = 'emissor-nfse-1'
 const TAX_ID_CNPJ = '2'
 
@@ -308,7 +315,7 @@ export const buildDps = (input: DpsInput): { id: string; xml: string } => {
   ].join('')
   return {
     id,
-    xml: `<?xml version="1.0" encoding="UTF-8"?><DPS xmlns="${NFSE_NS}" versao="${LAYOUT_VERSION}"><infDPS Id="${id}">${body}</infDPS></DPS>`,
+    xml: `<?xml version="1.0" encoding="UTF-8"?><DPS xmlns="${NFSE_NS}" versao="${layoutVersion(input.environment)}"><infDPS Id="${id}">${body}</infDPS></DPS>`,
   }
 }
 
@@ -339,7 +346,7 @@ export const buildCancellation = (input: CancellationInput): string => {
       el('xMotivo', input.reason.trim().padEnd(15, '.').slice(0, 255)),
     ]),
   ].join('')
-  return `<?xml version="1.0" encoding="UTF-8"?><pedRegEvento xmlns="${NFSE_NS}" versao="${LAYOUT_VERSION}"><infPedReg Id="${id}">${body}</infPedReg></pedRegEvento>`
+  return `<?xml version="1.0" encoding="UTF-8"?><pedRegEvento xmlns="${NFSE_NS}" versao="${layoutVersion(input.environment)}"><infPedReg Id="${id}">${body}</infPedReg></pedRegEvento>`
 }
 
 export const unescapeXml = (text: string): string =>

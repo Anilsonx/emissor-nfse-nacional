@@ -48,6 +48,17 @@ describe('buildDps', () => {
     expect(schemaErrors(buildDps(input({ environment })).xml, environment, 'DPS_v1.01.xsd')).toBe('')
   })
 
+  // SEFIN moved produção restrita to the NT 009 v1.02 layout: it rejects versao="1.01" with
+  // E1235 (TVerNFSe pattern). Production still validates 1.01.
+  it('stamps the layout version each environment expects', () => {
+    expect(buildDps(input({ environment: 'production' })).xml).toContain('<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01">')
+    expect(buildDps(input({ environment: 'restricted' })).xml).toContain('<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02">')
+    const cancel = (environment: Environment) =>
+      buildCancellation({ environment, issuer, accessKey: '15055362213374609000172000000000000126120998265584', at: new Date(), reasonCode: '2', reason: 'Serviço não prestado' })
+    expect(cancel('production')).toContain('versao="1.01"')
+    expect(cancel('restricted')).toContain('versao="1.02"')
+  })
+
   it('places the NBS code where each environment expects it', () => {
     expect(buildDps(input()).xml).toMatch(/<cServ><cTribNac>080201<\/cTribNac><xDescServ>[^<]*<\/xDescServ><cNBS>122051900<\/cNBS><\/cServ>/)
     expect(buildDps(input({ environment: 'restricted' })).xml).toContain('<cServ><cTribNac>080201</cTribNac><cNBS>122051900</cNBS><xDescServ>')
