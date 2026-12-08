@@ -212,13 +212,17 @@ describe('buildDps', () => {
         '</valores><IBSCBS><finNFSe>0</finNFSe><indFinal>0</indFinal><cIndOp>100001</cIndOp><indDest>0</indDest>' +
           '<valores><trib><gIBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib></gIBSCBS></trib></valores></IBSCBS></infDPS>',
       )
-      // NT 009 (restricted): finNFSe only at the root, classification directly under trib.
+      // NT 009 v1.02 (restricted): finNFSe and indDest at the infDPS root (indDest right after
+      // the taker), classification directly under trib, nothing of them inside the group.
       const restricted = buildDps(presumedInput({ environment: 'restricted' })).xml
       expect(restricted).toContain(
-        '</valores><IBSCBS><indFinal>0</indFinal><cIndOp>100001</cIndOp><indDest>0</indDest>' +
+        '</valores><IBSCBS><indFinal>0</indFinal><cIndOp>100001</cIndOp>' +
           '<valores><trib><CST>000</CST><cClassTrib>000001</cClassTrib></trib></valores></IBSCBS></infDPS>',
       )
+      expect(restricted).toContain('</toma><indDest>0</indDest><serv>')
+      expect(production).not.toContain('</toma><indDest>')
       expect(restricted.match(/<finNFSe>/g)).toHaveLength(1)
+      expect(restricted.match(/<indDest>/g)).toHaveLength(1)
     })
 
     it('keeps the legacy shape when the fiscal parameters were not given', () => {

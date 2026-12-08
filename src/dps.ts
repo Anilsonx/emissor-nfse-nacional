@@ -211,12 +211,13 @@ const takerXml = (taker: Taker): string => {
 }
 
 // Movement of goods (movTempBens) is always 1 = none, which forbids nDI and nRE (rule E0354).
-const foreignTradeXml = (exp: ServiceExport): string =>
+// The 1.02 layout dropped vServMoeda from comExt (after tpMoeda it expects the invoice fields).
+const foreignTradeXml = (exp: ServiceExport, environment: Environment): string =>
   el('comExt', [
     el('mdPrestacao', exp.mode ?? '1'),
     el('vincPrest', exp.relationship ?? '0'),
     el('tpMoeda', exp.currency),
-    el('vServMoeda', centsToDecimal(exp.foreignValueCents)),
+    environment === 'production' ? el('vServMoeda', centsToDecimal(exp.foreignValueCents)) : '',
     el('mecAFComexP', exp.issuerSupport ?? '01'),
     el('mecAFComexT', exp.takerSupport ?? '01'),
     el('movTempBens', '1'),
@@ -246,9 +247,10 @@ const totalTaxXml = (issuer: Issuer): string => {
 
 /**
  * The IBS/CBS group of a non-opted-in issuer (Reforma Tributária): the classification the accountant
- * chose for the operation. The two layouts differ: 1.01 (production) carries finNFSe inside the group and
- * the classification inside `gIBSCBS`; NT 009 (produção restrita) moved finNFSe to the infDPS root, where
- * buildDps already writes it, and the classification directly under `trib`.
+ * chose for the operation. The two layouts differ: 1.01 (production) carries finNFSe and indDest
+ * inside the group and the classification inside `gIBSCBS`; the 1.02 layout (produção restrita,
+ * NT 009 v1.02) moved finNFSe and indDest to the infDPS root — buildDps writes both there — and
+ * keeps the classification directly under `trib`.
  */
 const ibsCbsXml = (input: DpsInput, issuer: Issuer): string => {
   const ibs = issuer.simplesNacionalOption === '1' ? issuer.nonSimplesTax?.ibsCbs : undefined
@@ -258,10 +260,14 @@ const ibsCbsXml = (input: DpsInput, issuer: Issuer): string => {
     input.environment === 'production' ? el('finNFSe', '0') : '',
     el('indFinal', ibs.finalConsumer ?? '0'),
     el('cIndOp', ibs.operationCode),
-    el('indDest', ibs.recipient ?? '0'),
+    input.environment === 'production' ? el('indDest', ibs.recipient ?? '0') : '',
     el('valores', [el('trib', input.environment === 'production' ? [el('gIBSCBS', classification)] : classification)]),
   ])
 }
+
+/** The configured destinatário indicator, stated at the infDPS root by the 1.02 layout. */
+const indDestValue = (issuer: Issuer): string =>
+  (issuer.simplesNacionalOption === '1' ? issuer.nonSimplesTax?.ibsCbs?.recipient : undefined) ?? '0'
 
 export const buildDps = (input: DpsInput): { id: string; xml: string } => {
   const { issuer } = input
@@ -296,6 +302,8 @@ export const buildDps = (input: DpsInput): { id: string; xml: string } => {
       ]),
     ]),
     input.taker ? takerXml(input.taker) : '',
+    // The 1.02 layout requires indDest here, between the taker and the service (E1235 when absent).
+    input.environment === 'restricted' ? el('indDest', indDestValue(issuer)) : '',
     el('serv', [
       el('locPrest', [el('cLocPrestacao', issuer.cityCode)]),
       // Production (1.01) has cNBS after the description; produção restrita (NT 009) moved it before.
@@ -305,7 +313,7 @@ export const buildDps = (input: DpsInput): { id: string; xml: string } => {
           ? [el('cTribNac', input.serviceCode), el('xDescServ', description), opt('cNBS', input.nbsCode)]
           : [el('cTribNac', input.serviceCode), opt('cNBS', input.nbsCode), el('xDescServ', description)],
       ),
-      input.export ? foreignTradeXml(input.export) : '',
+      input.export ? foreignTradeXml(input.export, input.environment) : '',
     ]),
     el('valores', [
       el('vServPrest', [el('vServ', centsToDecimal(input.valueCents))]),
