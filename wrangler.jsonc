@@ -25,7 +25,7 @@
     // Inscrição municipal. Deixe vazio, a menos que o município tenha cadastrado a empresa no Cadastro Nacional de
     // Contribuintes (CNC). Com esse cadastro, ela é obrigatória (erro E0116); sem ele, o governo recusa a nota com o
     // erro E0120.
-    "ISSUER_MUNICIPAL_SUBSCRIPTION": "",
+    "ISSUER_MUNICIPAL_SUBSCRIPTION": "000000000009621",
     // Situação no Simples Nacional: "2" = MEI; "3" = ME/EPP. O valor "1" (não optante) é aceito, mas o emissor ainda
     // não atende empresas fora do Simples: veja docs/quem-pode-usar.md.
     "ISSUER_SIMPLES_OPTION": "1",
